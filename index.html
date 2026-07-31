@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Toyota Value Stream Map (VSM) Profesional - Antigravity Engine</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- CSV & Excel Parsing Libraries via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Application CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <div class="logo-icon"><i data-lucide="git-merge"></i></div>
+        <div>
+          <h1>Toyota Value Stream Map</h1>
+          <p class="subtitle">Evolución VSM Profesional • Flujo de Información y Materiales</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-demo" class="btn btn-secondary">
+          <i data-lucide="play"></i> Cargar Demo Toyota
+        </button>
+        <button id="btn-export-excel" class="btn btn-secondary">
+          <i data-lucide="file-spreadsheet"></i> Exportar Excel
+        </button>
+        <button id="btn-export-pdf" class="btn btn-secondary">
+          <i data-lucide="file-text"></i> Exportar PDF
+        </button>
+        <button id="btn-add-step" class="btn btn-primary">
+          <i data-lucide="plus"></i> Agregar Proceso
+        </button>
+        <button id="btn-clear" class="btn btn-danger-outline">
+          <i data-lucide="trash-2"></i> Limpiar VSM
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="app-main">
+      <!-- Left Controls Sidebar (Logistics, Assistant and Legend) -->
+      <aside class="sidebar">
+        <!-- Asistente Gemba Walk -->
+        <div class="section-title">
+          <i data-lucide="mic"></i> Asistente Gemba Walk
+        </div>
+        
+        <div class="card-param gemba-assistant-card">
+          <div class="gemba-input-row">
+            <button id="btn-gemba-mic" class="btn-mic" title="Iniciar dictado por voz">
+              <i data-lucide="mic" id="mic-icon"></i>
+            </button>
+            <div class="input-group">
+              <input type="text" id="gemba-text-input" placeholder="Comando de voz o texto...">
+              <button id="btn-gemba-send" class="btn-send-inner" title="Enviar comando">
+                <i data-lucide="corner-down-left"></i>
+              </button>
+            </div>
+          </div>
+          <div id="gemba-status" class="gemba-status-msg">Haz clic en el micrófono para hablar o escribe.</div>
+          <div class="gemba-cheatsheet">
+            <span class="cheat-title">Ejemplos de comandos:</span>
+            <ul>
+              <li>"agregar proceso Ensamble final"</li>
+              <li>"cambiar wip de corte laser a 200"</li>
+              <li>"actualizar doblado cnc ct a 48 s"</li>
+              <li>"oportunidad en corte laser: exceso de scrap"</li>
+              <li>"marcar corte laser como unhappy path"</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="section-title">
+          <i data-lucide="truck"></i> Logística & Demanda
+        </div>
+        
+        <div class="card-param">
+          <label for="supplier-lead-time">Plazo de Entrega Proveedor (Lead Time)</label>
+          <div class="input-group">
+            <input type="number" id="supplier-lead-time" min="0" step="0.1" value="3.0">
+            <span class="addon">días</span>
+          </div>
+        </div>
+
+        <div class="card-param">
+          <label for="customer-demand">Demanda Diaria Cliente</label>
+          <div class="input-group">
+            <input type="number" id="customer-demand" min="1" value="1000">
+            <span class="addon">uds/día</span>
+          </div>
+        </div>
+
+        <div class="card-param">
+          <label for="work-hours">Tiempo de Trabajo Diario</label>
+          <div class="input-group">
+            <input type="number" id="work-hours" min="0.1" max="24" step="0.5" value="8.0">
+            <span class="addon">horas/turno</span>
+          </div>
+        </div>
+
+        <div class="card-param">
+          <label for="num-shifts">Turnos por Día</label>
+          <div class="input-group">
+            <input type="number" id="num-shifts" min="1" max="3" value="2">
+            <span class="addon">turnos</span>
+          </div>
+        </div>
+
+        <div class="card-param">
+          <label for="break-time">Tiempo de Descanso por Turno</label>
+          <div class="input-group">
+            <input type="number" id="break-time" min="0" max="180" value="30">
+            <span class="addon">minutos</span>
+          </div>
+        </div>
+
+        <!-- Universal File Loader -->
+        <div class="file-uploader-box">
+          <div class="section-title text-sm" style="margin-top:0">
+            <i data-lucide="upload-cloud"></i> Cargar Excel (Multi-pestaña) / CSV
+          </div>
+          <div class="drop-zone" id="drop-zone">
+            <i data-lucide="file-spreadsheet" class="drop-icon"></i>
+            <p class="drop-text">Arrastra tu archivo aquí o haz click para explorar</p>
+            <input type="file" id="file-input" accept=".csv, .xlsx, .xls" style="display:none;">
+          </div>
+          <div id="file-status" class="file-status text-xs"></div>
+        </div>
+
+        <!-- Tabla de Símbolos VSM -->
+        <div class="section-title">
+          <i data-lucide="info"></i> Leyenda de Símbolos VSM
+        </div>
+        <div class="vsm-symbols-legend">
+          <div class="legend-row">
+            <div class="symbol-icon supplier-symbol"></div>
+            <span class="symbol-name">Proveedor / Cliente (Fábrica)</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon control-symbol"></div>
+            <span class="symbol-name">Control de Producción</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon process-symbol"></div>
+            <span class="symbol-name">Caja de Proceso</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon triangle-symbol-legend"></div>
+            <span class="symbol-name">Inventario WIP (Triángulo)</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon kaizen-burst-legend"></div>
+            <span class="symbol-name">Kaizen Burst (Oportunidad)</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon happy-path-legend"></div>
+            <span class="symbol-name">Happy Path (Flujo de Valor)</span>
+          </div>
+          <div class="legend-row">
+            <div class="symbol-icon unhappy-path-legend"></div>
+            <span class="symbol-name">Unhappy Path (Desperdicio)</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Dashboard Panel -->
+      <section class="content-dashboard">
+        <!-- Lean Engine Summary Dashboard -->
+        <div class="lean-metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Takt Time de Línea</span>
+            <div class="metric-value" id="val-takt-time">0.00 s</div>
+            <p class="metric-desc">Ritmo requerido del cliente</p>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Total Head Count (H.C.)</span>
+            <div class="metric-value text-blue" id="val-total-hc">0</div>
+            <p class="metric-desc">Personal en toda la cadena</p>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">WIP Total en Planta</span>
+            <div class="metric-value text-amber" id="val-total-wip">0 uds</div>
+            <p class="metric-desc">Inventario en proceso</p>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Lead Time de Producción (PLT)</span>
+            <div class="metric-value text-amber" id="val-total-lead-time">0.0 días</div>
+            <p class="metric-desc">Tiempo total de flujo</p>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Calidad Acumulada (RTY)</span>
+            <div class="metric-value" id="val-total-yield">100%</div>
+            <p class="metric-desc">Rendimiento libre de defectos</p>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Eficiencia de Ciclo (PCE)</span>
+            <div class="metric-value text-green" id="val-pce">0.0%</div>
+            <p class="metric-desc">Porcentaje de tiempo de valor añadido</p>
+          </div>
+        </div>
+
+        <!-- Toyota VSM Canvas -->
+        <div class="vsm-canvas-container toyota-vsm-canvas">
+          <!-- Information & Material Flows Top Header -->
+          <div class="toyota-flow-grid">
+            
+            <!-- Supplier Factory Box -->
+            <div class="toyota-factory-box supplier" id="toyota-supplier">
+              <div class="factory-icon"><i data-lucide="factory"></i></div>
+              <div class="factory-details">
+                <h3>PROVEEDOR</h3>
+                <span class="detail-line" id="label-supplier-lead">L.T: 3.0 días</span>
+                <span class="detail-line">Envío: Semanal</span>
+              </div>
+            </div>
+
+            <!-- Central Production Control Box -->
+            <div class="toyota-control-box" id="toyota-prod-control">
+              <div class="control-header">
+                <i data-lucide="cpu"></i>
+                <h3>CONTROL DE PRODUCCIÓN (MRP / Kanban)</h3>
+              </div>
+              <div class="control-details">
+                <div class="control-row">
+                  <span class="label">Pronóstico:</span>
+                  <span class="val">90 días</span>
+                </div>
+                <div class="control-row">
+                  <span class="label">Frecuencia:</span>
+                  <span class="val">Semanal / Diario</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Customer Box -->
+            <div class="toyota-factory-box customer" id="toyota-customer">
+              <div class="factory-icon"><i data-lucide="home"></i></div>
+              <div class="factory-details">
+                <h3>CLIENTE</h3>
+                <span class="detail-line" id="label-customer-demand">Demanda: 1000 uds/d</span>
+                <span class="detail-line" id="label-customer-takt">Takt: 54s</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SVG Overlay for Toyota Information Flow Paths -->
+          <div class="info-flow-overlay-container">
+            <svg class="info-flow-svg" id="info-flow-svg-element" xmlns="http://www.w3.org/2000/svg">
+              <!-- Dynamically drawn information arrows using JavaScript -->
+            </svg>
+          </div>
+
+          <!-- Dynamic Expandable Macroprocesses Area -->
+          <div class="vsm-scroll-area">
+            <div class="toyota-macroprocesses-lane" id="toyota-vsm-flow-container">
+              <!-- Dynamically populated sheets/macroprocesses and internal cards -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Ladder Timeline Area -->
+        <div class="timeline-container">
+          <div class="timeline-header">
+            <h3><i data-lucide="trending-up"></i> Línea de Tiempo en Escalera (Toyota VSM Standard)</h3>
+            <div class="timeline-legend">
+              <span class="legend-item"><span class="legend-color color-va"></span> Valor Añadido (VA)</span>
+              <span class="legend-item"><span class="legend-color color-nva"></span> Sin Valor Añadido (NVA)</span>
+              <span class="legend-item"><span class="legend-color color-opp"></span> Oportunidades</span>
+              <span class="legend-item"><span class="legend-color color-btn"></span> Cuello de Botella</span>
+            </div>
+          </div>
+          <div class="ladder-canvas" id="ladder-canvas-container">
+            <!-- Dynamically generated SVG Ladder Timeline -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Smart Column Mapper Modal -->
+  <div class="modal" id="modal-mapper">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2><i data-lucide="git-branch"></i> Mapeo Inteligente de Columnas</h2>
+        <button class="close-modal" id="btn-close-mapper">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Hemos detectado las columnas del archivo importado. Por favor, asocia los campos clave para automatizar el cálculo del VSM:</p>
+        
+        <table class="mapping-table">
+          <thead>
+            <tr>
+              <th>Dato del Motor Lean</th>
+              <th>Columna Detectada en tu Archivo</th>
+            </tr>
+          </thead>
+          <tbody id="mapping-rows">
+            <!-- Row generation dynamically -->
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-mapping" class="btn btn-secondary">Cancelar</button>
+        <button id="btn-confirm-mapping" class="btn btn-primary">Procesar Datos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Step Detail Modal (for manual entry & tuning) -->
+  <div class="modal" id="modal-edit-step">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-edit-title">Editar Proceso</h2>
+        <button class="close-modal" id="btn-close-edit">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-step-index">
+        <input type="hidden" id="edit-macro-index">
+        
+        <div class="form-group">
+          <label for="edit-macro-name">Macroproceso (Pestaña / Grupo)</label>
+          <input type="text" id="edit-macro-name" class="form-control" placeholder="Ejem: Preparación, Ensamble" required>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-name">Nombre del Proceso</label>
+          <input type="text" id="edit-name" class="form-control" required>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="edit-cycle-time">Tiempo de Ciclo (s)</label>
+            <input type="number" id="edit-cycle-time" class="form-control" min="0.1" step="0.1" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-yield">Yield / Calidad (%)</label>
+            <input type="number" id="edit-yield" class="form-control" min="1" max="100" step="0.5" required>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="edit-wip">Inventario (WIP) Anterior (uds)</label>
+            <input type="number" id="edit-wip" class="form-control" min="0" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-hc">Head Count (H.C. Operarios)</label>
+            <input type="number" id="edit-hc" class="form-control" min="0" step="1" required>
+          </div>
+        </div>
+
+        <div class="form-group flex-row">
+          <label for="edit-is-inspection" class="checkbox-label">
+            <input type="checkbox" id="edit-is-inspection">
+            <span>¿Es una operación de inspección? (Tratada estrictamente como NVA)</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-delete-step" class="btn btn-danger-outline" style="margin-right: auto;">Eliminar Proceso</button>
+        <button id="btn-cancel-edit" class="btn btn-secondary">Cancelar</button>
+        <button id="btn-save-edit" class="btn btn-primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application script -->
+  <script src="app.js"></script>
+</body>
+</html>
