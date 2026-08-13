@@ -1002,6 +1002,7 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
   recognition.interimResults = false;
 
   recognition.onstart = () => {
+    console.log("START");
     const micBtn = document.getElementById("btn-gemba-mic");
     micBtn.classList.add("listening");
     document.getElementById("gemba-status").textContent = "Escuchando voz...";
@@ -1009,17 +1010,20 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
 
   recognition.onresult = (event) => {
     const transcript = event.results[0][0].transcript;
+    console.log("RESULT", transcript);
     document.getElementById("gemba-text-input").value = transcript;
     document.getElementById("gemba-status").textContent = `Procesando: "${transcript}"`;
     executeGembaCommand(transcript);
   };
 
   recognition.onerror = (event) => {
+    console.log("ERROR", event.error);
     document.getElementById("gemba-status").textContent = `Error de dictado: ${event.error}`;
     document.getElementById("btn-gemba-mic").classList.remove("listening");
   };
 
   recognition.onend = () => {
+    console.log("END");
     document.getElementById("btn-gemba-mic").classList.remove("listening");
   };
 } else {
